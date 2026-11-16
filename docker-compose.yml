@@ -1,0 +1,42 @@
+# Local or EC2: Redis stays up; run the CLI when needed (interactive).
+#
+#   cp .env.example .env   # set OPENAI_API_KEY
+#   mkdir -p workspace && git clone <your-repo> workspace/myproject   # optional
+#   docker compose up -d redis
+#   docker compose run --rm -it repo-agent
+#
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  repo-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: repo-agent:local
+    depends_on:
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      EDUCOSYS_CONFIG: /app/docker/config.yaml
+      EDUCOSYS_WORKDIR: /workspace
+      REPO_AGENT_MODE: web
+      REPO_AGENT_UI: "true"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      REPO_AGENT_API_KEY: ${REPO_AGENT_API_KEY:-}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ${WORKSPACE_HOST_PATH:-./workspace}:/workspace
+    restart: unless-stopped

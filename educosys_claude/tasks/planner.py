@@ -44,6 +44,12 @@ Rules:
 - output_files must list every file the task will write to disk
 - acceptance_criteria must be concrete and verifiable (3-5 items per task)
 - task_type must be one of: design, implement, test, review, integrate, configure
+- integrate tasks: commit/merge locally only until human reviews diff and approves git push in the UI (HITL)
+- If README.md may be absent, first review task should allow "file missing" as an outcome; implement task creates README.md
+- For documentation-only goals (README, comments): test tasks MUST verify files with read_file/list_directory/file_exists. Do not require opening Xcode, running the app, xcodebuild, or network. Acceptance criteria must be file-checkable (section exists; named paths/commands match the repo).
+- README goals: review task must inspect the real repo (structure, stack, entrypoints). implement task writes README.md only after that — content must be repo-specific, not a generic OSS template.
+- README implement acceptance_criteria must include: no placeholder text (Feature 1, Step 1, link_to_); at least one real path or command from the repo (e.g. .xcodeproj, poetry run, package name).
+- Prefer fewer, grounded sections over boilerplate Contributing/License/Code of Conduct unless those files exist in the repo.
 """
 
 

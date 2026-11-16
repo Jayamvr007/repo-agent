@@ -149,16 +149,27 @@ def approve_tools_enabled(*, in_plan: bool = False) -> bool:
 
 
 def tool_requires_approval(tool_name: str, *, in_plan: bool = False) -> bool:
+    if tool_name == "git_push_review":
+        return True
     if not approve_tools_enabled(in_plan=in_plan):
         return False
     cfg = _guardrails_cfg()
+    if in_plan:
+        auto_plan = set(cfg.get("approved_tools_auto_in_plan") or [])
+        auto_plan |= set(cfg.get("approved_tools_auto") or [])
+        if tool_name in auto_plan:
+            return False
+        plan_required = cfg.get("require_approval_in_plan_for")
+        if plan_required is not None:
+            return tool_name in set(plan_required)
+        return tool_name in {"write_file", "append_file"}
+
     auto = set(cfg.get("approved_tools_auto") or [])
     if tool_name in auto:
         return False
     required = set(cfg.get("require_approval_for") or [])
     if tool_name in required:
         return True
-    # MCP and unknown mutating tools: require approval if not in auto list
     mutating_hints = ("write", "edit", "delete", "run", "exec", "create", "patch")
     lower = tool_name.lower()
     if any(h in lower for h in mutating_hints):

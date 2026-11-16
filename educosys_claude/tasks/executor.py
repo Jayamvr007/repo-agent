@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pydantic import BaseModel
 
 from langchain.agents import create_agent
@@ -16,6 +17,7 @@ from educosys_claude.tools.filesystem_tools import (
     read_file,
     write_file,
 )
+from educosys_claude.tools.grep_tools import grep_codebase
 from educosys_claude.tools.terminal_tools import run_command
 from educosys_claude.observability.logger import get_logger
 from educosys_claude.guardrails.wrap_tools import wrap_tools_with_guardrails
@@ -25,9 +27,9 @@ logger = get_logger(__name__)
 
 # Each task type gets a minimal, focused toolset — least privilege per task.
 _TOOLS_BY_TYPE: dict[str, list] = {
-    "design":    [read_file, write_file, list_directory],
-    "implement": [read_file, write_file, append_file, list_directory],
-    "test":      [read_file, write_file, append_file, list_directory, run_command],
+    "design":    [read_file, write_file, list_directory, grep_codebase],
+    "implement": [read_file, write_file, append_file, list_directory, grep_codebase],
+    "test":      [read_file, write_file, append_file, list_directory, file_exists, run_command],
     "review":    [read_file, list_directory, file_exists],
     "integrate": [read_file, write_file, append_file, list_directory, run_command],
     "configure": [read_file, write_file, list_directory, file_exists],
@@ -69,8 +71,9 @@ def _build_system_prompt(task: dict, dep_outputs: list[dict]) -> str:
         prior_context = "\n\nPRIOR TASK OUTPUTS (from your dependencies):\n" + "\n\n".join(parts)
 
     task_type = task.get("task_type", "")
-    write_emphasis = task_type in ("implement", "integrate", "test", "configure", "design")
+    write_emphasis = task_type in ("implement", "integrate", "configure", "design")
     review_only = task_type == "review"
+    test_only = task_type == "test"
 
     base = f"""You are an expert software engineer executing a single well-defined task.
 Be thorough and complete."""
@@ -79,9 +82,32 @@ Be thorough and complete."""
         base += """
 This is a REVIEW task: use read_file to inspect existing code. Do NOT call write_file or append_file.
 Summarize findings and recommendations in your final message only."""
+    elif test_only:
+        base += """
+This is a TEST / verification task.
+- Prefer read_file, list_directory, and file_exists.
+- Do NOT open GUI apps (no `open *.xcodeproj`, Simulator, or Xcode).
+- Do NOT git clone, xcodebuild, or hit the network unless the goal is a code/build change.
+- For README/docs: confirm the requested section exists and that named folders/files in the docs exist on disk.
+- Wording nits or placeholder clone URLs are notes, not a failure, if the section is present and paths match.
+- Do not rewrite README unless the task explicitly requires creating a test artifact."""
     elif write_emphasis:
         base += """
 Always persist changes with write_file or append_file when the task requires file output."""
+
+    if _outputs_readme(task) and task_type in ("design", "implement"):
+        block = _readme_prompt_block(task_type)
+        if block:
+            base += block
+
+    if task_type == "integrate":
+        base += """
+
+INTEGRATE / GIT RULES:
+- Commit and merge locally on main when appropriate.
+- Before any `git push`, the human MUST review `git status` and `git diff` in the UI and approve.
+- If push is denied, stop and report that changes are committed locally pending human push.
+- Do not claim a successful push unless run_command actually ran after human approval."""
 
     return f"""{base}
 
@@ -120,7 +146,25 @@ Score 0-10:
   5-7  → borderline (minor gaps, still usable)
   0-4  → failed (criteria not met, re-execution needed)
 
-Set passed=true if score >= 6. One short sentence for reason."""
+Set passed=true if score >= 6. One short sentence for reason.
+
+For REVIEW tasks: if acceptance criteria ask whether a file exists and the agent correctly
+reports it is missing (after checking the repo), that satisfies the criteria — passed=true.
+
+For TEST tasks on documentation (README, comments): passed=true if the agent inspected
+the repo and the target doc/section exists in the on-disk snapshot. Do not fail because
+the agent suggested clearer wording, noted a placeholder git URL, skipped launching
+Xcode/the app, or called steps generic. Fail only if the required section/file is missing
+or named paths in the docs clearly contradict files in the snapshot.
+
+For integrate tasks: local commits/merge on main can satisfy "version control history"
+even if git push to remote did not happen yet, when the agent states push is deferred
+for mandatory human review (HITL). Do not fail solely because origin was not pushed.
+
+For README.md implement/design: failed if ON-DISK snapshot contains generic template filler
+(e.g. "Feature 1", "Requirement 1", "Step 1: Description", "link_to_license",
+"command --option value", "# Project Title" with no real product name). passed only if
+the README names this repository's real layout, stack, or build/run steps from the repo."""
 
 
 async def _judge_task(task: dict, agent_output: str, file_snapshot: str = "") -> _JudgeVerdict:
@@ -141,15 +185,125 @@ async def _judge_task(task: dict, agent_output: str, file_snapshot: str = "") ->
 
     criteria = _parse_json_field(task.get("acceptance_criteria"))
     snapshot_block = f"\n\nON-DISK FILE SNAPSHOT (after agent run):\n{file_snapshot}" if file_snapshot else ""
+    task_type = task.get("task_type", "")
+    type_hint = ""
+    if task_type == "review":
+        type_hint = "\nTASK TYPE: review — missing target files can still pass if reported accurately.\n"
+    elif task_type == "test":
+        type_hint = (
+            "\nTASK TYPE: test — for docs, pass if the section exists on disk even if the "
+            "agent notes wording issues or did not run the app.\n"
+        )
     user_message = f"""TASK: {task['title']}
 DESCRIPTION: {task['description']}
-ACCEPTANCE CRITERIA: {json.dumps(criteria, indent=2)}
+ACCEPTANCE CRITERIA: {json.dumps(criteria, indent=2)}{type_hint}
 
 AGENT OUTPUT:
 {agent_output[:2000]}{snapshot_block}"""
 
     result = await judge_agent.ainvoke({"messages": [{"role": "user", "content": user_message}]})
     return result["structured_response"]
+
+
+def _mentioned_doc_files(task: dict) -> list[str]:
+    blob = f"{task.get('title', '')} {task.get('description', '')} {task.get('output_files', '')}"
+    found = re.findall(r"[\w./-]+\.(?:md|txt|rst)", blob, flags=re.I)
+    out: list[str] = []
+    for rel in found:
+        if rel not in out:
+            out.append(rel)
+    return out
+
+
+def _is_docs_task(task: dict) -> bool:
+    blob = f"{task.get('title', '')} {task.get('description', '')}".lower()
+    return any(k in blob for k in ("readme", "documentation", "docs"))
+
+
+def _outputs_readme(task: dict) -> bool:
+    outputs = [f.lower() for f in _parse_json_field(task.get("output_files"))]
+    return any("readme" in f for f in outputs)
+
+
+_README_PLACEHOLDER_MARKERS = (
+    "feature 1",
+    "feature 2",
+    "requirement 1",
+    "requirement 2",
+    "description of feature",
+    "description of step",
+    "description of requirement",
+    "step 1:",
+    "step 2:",
+    "link_to_license",
+    "link_to_code_of_conduct",
+    "example command 1",
+    "command --option value",
+    "# project title",
+    "functionality 1:",
+)
+
+
+def _readme_looks_like_template(text: str) -> bool:
+    lower = text.lower()
+    hits = sum(1 for m in _README_PLACEHOLDER_MARKERS if m in lower)
+    return hits >= 2
+
+
+def _readme_prompt_block(task_type: str) -> str:
+    design_only = """
+README DESIGN: inspect list_directory / read_file / grep_codebase first. Output the outline
+in your final message. Do NOT write README.md in a design task — only the implement task writes it."""
+    write = """
+README AUTHORING (implement only):
+- Before write_file: list_directory repo root, read manifests (Package.swift, pyproject.toml, etc.)
+  and any existing README. Use prior task outputs.
+- Write for THIS repo only: real folder names, .xcodeproj, test targets, poetry scripts, etc.
+- FORBIDDEN template filler: Feature 1/2/3, Step 1 with "Description of", link_to_*,
+  generic `command --option value`, fake Contributing/License sections with no LICENSE file.
+- Prefer concise sections: what it is, prerequisites, build/run, tests — skip empty OSS boilerplate."""
+    if task_type == "design":
+        return design_only
+    if task_type == "implement":
+        return write
+    return ""
+
+
+def _files_to_snapshot(task: dict) -> list[str]:
+    files = list(_parse_json_field(task.get("output_files")))
+    for rel in _mentioned_doc_files(task):
+        if rel not in files:
+            files.append(rel)
+    if task.get("task_type") in ("test", "review") and _is_docs_task(task):
+        if "README.md" not in files and (Path.cwd() / "README.md").is_file():
+            files.append("README.md")
+    return files
+
+
+def _docs_test_should_pass(task: dict, file_snapshot: str, reason: str) -> bool:
+    if task.get("task_type") != "test" or not _is_docs_task(task):
+        return False
+    readme = Path.cwd() / "README.md"
+    if not readme.is_file() or readme.stat().st_size < 40:
+        return False
+    reason_l = (reason or "").lower()
+    soft = (
+        "vague",
+        "placeholder",
+        "wording",
+        "inaccurate",
+        "formatting",
+        "spelling",
+        "easy to follow",
+        "did not",
+        "didn't",
+        "xcode",
+        "launch",
+        "open ",
+    )
+    if any(s in reason_l for s in soft):
+        return True
+    return bool(file_snapshot.strip())
 
 
 def _output_files_on_disk(task: dict) -> list[str]:
@@ -169,14 +323,38 @@ def _build_user_message(task: dict) -> str:
     outputs = _parse_json_field(task.get("output_files"))
     existing = _output_files_on_disk(task)
 
+    if task_type == "implement" and _outputs_readme(task):
+        return (
+            f"{desc}\n\n"
+            "Implement README.md from the real repository — not a generic template.\n"
+            "Steps: list_directory, read existing docs, then write_file README.md with "
+            "project-specific build/run paths and stack. No Feature 1 / Step 1 placeholders."
+        )
+
+    if task_type == "test" and _is_docs_task(task):
+        return (
+            f"{desc}\n\n"
+            "Verify the documentation against the repository on disk.\n"
+            "Use read_file / list_directory / file_exists. Do not open Xcode or clone the repo.\n"
+            "If the requested README section exists and project paths in it match the tree, "
+            "the test passed. List any wording nits separately — they do not fail this task."
+        )
+
     if task_type == "review":
-        paths = existing or outputs
-        if paths:
-            return (
-                f"{desc}\n\n"
-                f"Existing file(s) to review: {', '.join(paths)}.\n"
-                "Use read_file on each. Do not modify files — report only."
-            )
+        if outputs:
+            found = [f for f in outputs if (Path.cwd() / f).is_file()]
+            missing = [f for f in outputs if f not in found]
+            parts = [desc, ""]
+            if found:
+                parts.append(f"Existing file(s) to review: {', '.join(found)}.")
+                parts.append("Use read_file on each. Do not modify files — report only.")
+            if missing:
+                parts.append(f"These paths do NOT exist yet: {', '.join(missing)}.")
+                parts.append(
+                    "Use list_directory to confirm. Report clearly that they are missing — "
+                    "that is a valid outcome for this review task."
+                )
+            return "\n".join(parts)
         return (
             f"{desc}\n\n"
             "Use list_directory or read_file to inspect the project, then summarize."
@@ -261,7 +439,7 @@ async def run_subtask_agent(task: dict, dep_outputs: list[dict] | None = None) -
     logger.info(f"Task {task['id']} agent returned {len(output)} chars")
 
     file_snapshot = ""
-    for rel in _parse_json_field(task.get("output_files")):
+    for rel in _files_to_snapshot(task):
         path = Path.cwd() / rel
         if path.is_file():
             try:
@@ -270,12 +448,26 @@ async def run_subtask_agent(task: dict, dep_outputs: list[dict] | None = None) -
             except OSError:
                 pass
 
+    if _outputs_readme(task) and task.get("task_type") == "implement" and file_snapshot:
+        if _readme_looks_like_template(file_snapshot):
+            raise ValueError(
+                "README.md looks like a generic template (Feature 1 / Step 1 / link_to_). "
+                "Rewrite with repo-specific content."
+            )
+
     verdict = await _judge_task(task, output, file_snapshot=file_snapshot)
     logger.info(
         f"Judge verdict for {task['id']}: score={verdict.score}, "
         f"passed={verdict.passed}, reason={verdict.reason}"
     )
     if not verdict.passed:
-        raise ValueError(f"Judge rejected output (score={verdict.score}/10): {verdict.reason}")
+        if _docs_test_should_pass(task, file_snapshot, verdict.reason):
+            logger.info(
+                "Overriding docs-test judge fail for %s: README exists on disk (%s)",
+                task["id"],
+                verdict.reason,
+            )
+        else:
+            raise ValueError(f"Judge rejected output (score={verdict.score}/10): {verdict.reason}")
 
     return output

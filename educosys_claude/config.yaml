@@ -32,6 +32,7 @@ chromadb:
 
 rag:
  mode: semantic           # semantic | hybrid
+ top_k: 12                # chunks returned by search_codebase
 
 vector_store:
  provider: chroma
@@ -44,9 +45,17 @@ guardrails:
  workspace_root: "."
  allow_paths_outside_workspace: false
  approve_tools: true
- approve_tools_in_plan: false
+ approve_tools_in_plan: true
+ # Plan mode: HITL only on file writes; git push uses git_push_review separately.
+ require_approval_in_plan_for:
+   - write_file
+   - append_file
+ approved_tools_auto_in_plan:
+   - run_command
+   - run_in_directory
  approved_tools_auto:
    - search_codebase
+   - grep_codebase
    - load_skill
    - read_file
    - list_directory
@@ -56,9 +65,14 @@ guardrails:
    - append_file
    - run_command
    - run_in_directory
+ git:
+   require_review_before_push: true
  mcp:
    enabled: true
-   block_tool_name_patterns: []
+   # Prefer local write_file for workspace edits; GitHub MCP needs the repo to exist on GitHub.
+   block_tool_name_patterns:
+     - "create_or_update_file"
+     - "push_files"
  shell:
    blocked_substrings:
      - "rm -rf /"

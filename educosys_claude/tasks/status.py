@@ -59,3 +59,32 @@ def show_task_status() -> None:
         )
 
     console.print(table)
+
+
+def get_task_status_payload() -> dict:
+    """JSON-friendly task status for the web UI."""
+    db_path = config.get("tasks", {}).get("db_path", ".educosys/tasks.db")
+    store = SQLiteTaskStore(db_path)
+    project_id = store.get_latest_approved_project()
+    if not project_id:
+        return {"project_id": None, "tasks": [], "progress": {}}
+
+    tasks = store.get_all_tasks(project_id)
+    progress = store.get_progress(project_id)
+    return {
+        "project_id": project_id,
+        "progress": progress,
+        "tasks": [
+            {
+                "id": t["id"],
+                "title": t["title"],
+                "task_type": t["task_type"],
+                "status": t["status"],
+                "retry_count": t["retry_count"],
+                "max_retries": t["max_retries"],
+                "error": t.get("error"),
+                "depends_on": t.get("depends_on"),
+            }
+            for t in tasks
+        ],
+    }

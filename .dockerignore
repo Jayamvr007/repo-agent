@@ -1,0 +1,15 @@
+.git
+.github
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.educosys
+.chromadb
+.env
+*.md
+!README.md
+workspace
+agent-tools
+terminals

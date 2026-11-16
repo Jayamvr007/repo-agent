@@ -79,23 +79,69 @@ class SemanticCache:
         results = await self.index.query(q)
         return results[0] if results else None
 
+    def _exact_cache_key(self, query: str) -> str:
+        doc_id = hashlib.sha256(query.encode()).hexdigest()[:16]
+        return self.index.key(doc_id)
+
+    async def _get_exact(self, query: str, domain: str, model: str) -> str | None:
+        """Same string as a prior ask → return cached answer (no embedding drift)."""
+        key = self._exact_cache_key(query)
+        try:
+            query_text = await self.client.hget(key, "query_text")
+            if not query_text:
+                return None
+            if query_text.decode() != query:
+                return None
+            dom = await self.client.hget(key, "domain")
+            mdl = await self.client.hget(key, "model")
+            if not dom or not mdl:
+                return None
+            if dom.decode() != domain or mdl.decode() != model:
+                return None
+            resp = await self.client.hget(key, "response")
+            if resp:
+                logger.info("Semantic cache EXACT HIT")
+                return resp.decode()
+        except Exception as exc:
+            logger.debug("Exact cache lookup failed: %s", exc)
+        return None
+
+    @staticmethod
+    def _response_cacheable(response: str) -> bool:
+        text = (response or "").strip()
+        if not text:
+            return False
+        if text.lower() == "no answer was generated.":
+            return False
+        if text.lower().startswith("error:"):
+            return False
+        return True
+
     async def get(self, query: str, domain: str, model: str) -> str | None:
         """Look up a cached response. Returns None on miss."""
+        exact = await self._get_exact(query, domain, model)
+        if exact is not None:
+            if self._response_cacheable(exact):
+                return exact
+            return None
+
+        # No fuzzy / similar-text cache — only the same question string as at put time.
+        # (Avoids "read README" returning a cached answer from "append to README".)
         hit = await self._top_match(query, domain=domain, model=model)
         if hit is None:
             return None
-        similarity = 1 - float(hit["vector_distance"])
-        if similarity >= self.threshold:
-            return hit["response"]
-        # A candidate exists but isn't close enough - treat as a miss rather
-        # than returning a possibly-wrong cached answer.
-        return None
+        if (hit.get("query_text") or "").strip() != query.strip():
+            return None
+        response = hit.get("response") or ""
+        if not self._response_cacheable(response):
+            return None
+        logger.info("Semantic cache EXACT HIT (vector index)")
+        return response
 
     async def put(self, query: str, response: str, domain: str, model: str, ttl: int) -> None:
         """Store a (query, response) pair."""
         vector = await self._embed(query)
-        doc_id = hashlib.sha256(query.encode()).hexdigest()[:16]
-        redis_key = self.index.key(doc_id)
+        redis_key = self._exact_cache_key(query)
         entry = {
             "query_vector": array_to_buffer(vector, VECTOR_DTYPE),
             "response": response,

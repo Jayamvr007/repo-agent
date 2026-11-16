@@ -1,0 +1,31 @@
+# EC2: pull image from ECR (no build on server).
+# Requires .env with OPENAI_API_KEY, REPO_AGENT_IMAGE, optional WORKSPACE_HOST_PATH.
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  repo-agent:
+    image: ${REPO_AGENT_IMAGE:?set REPO_AGENT_IMAGE in .env}
+    depends_on:
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      EDUCOSYS_CONFIG: /app/docker/config.yaml
+      EDUCOSYS_WORKDIR: /workspace
+      REPO_AGENT_MODE: web
+      REPO_AGENT_UI: "true"
+      REPO_AGENT_API_KEY: ${REPO_AGENT_API_KEY:-}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ${WORKSPACE_HOST_PATH:-./workspace}:/workspace
+    restart: unless-stopped

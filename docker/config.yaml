@@ -1,0 +1,86 @@
+# Docker / AWS defaults — workspace is the mounted /workspace volume; Redis is the compose service.
+embeddings:
+  provider: openai
+  model: text-embedding-3-small
+  dims: 1536
+
+semantic_cache:
+  enabled: true
+  redis_url: redis://redis:6379
+  threshold: 0.85
+  ttl: 86400
+
+tasks:
+  db_path: .educosys/tasks.db
+
+llm:
+  provider: openai
+  model: gpt-4o-mini
+  judge_model: gpt-4o-mini
+
+skills:
+  skills_dir: .educosys/skills
+
+memory:
+  db_path: .educosys/memory/memory.db
+  summarize_at_tokens: 4000
+  keep_last_messages: 20
+
+chromadb:
+  persist_dir: .educosys/chromadb/
+  collection_name: codebase
+
+rag:
+  mode: semantic
+  top_k: 12
+
+vector_store:
+  provider: chroma
+  retrieval_mode: dense
+
+qdrant:
+  collection_name: repo_agent
+
+guardrails:
+  workspace_root: "/workspace"
+  allow_paths_outside_workspace: false
+  approve_tools: true
+  approve_tools_in_plan: true
+  require_approval_in_plan_for:
+    - write_file
+    - append_file
+  approved_tools_auto_in_plan:
+    - run_command
+    - run_in_directory
+  approved_tools_auto:
+    - search_codebase
+    - grep_codebase
+    - load_skill
+    - read_file
+    - list_directory
+    - file_exists
+  require_approval_for:
+    - write_file
+    - append_file
+    - run_command
+    - run_in_directory
+  git:
+    require_review_before_push: true
+  mcp:
+    enabled: true
+    block_tool_name_patterns:
+      - "create_or_update_file"
+      - "push_files"
+  shell:
+    blocked_substrings:
+      - "rm -rf /"
+      - "mkfs"
+      - "dd if="
+      - ":(){:|:&};:"
+    timeout_seconds: 30
+  files:
+    max_read_bytes: 10485760
+    blocked_write_globs:
+      - ".env"
+      - "**/.env"
+      - "**/secrets/**"

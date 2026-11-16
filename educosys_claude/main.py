@@ -21,6 +21,7 @@ from educosys_claude.tasks.status import show_task_status
 from educosys_claude.context.indexers.watcher import start_watcher, stop_watcher
 from educosys_claude.guardrails.policy import init_workspace_root, approve_tools_enabled
 from educosys_claude.tasks.task_store import SQLiteTaskStore
+from educosys_claude.runtime.env_check import require_openai_api_key
 
 load_dotenv(Path(__file__).parent.parent / ".env")
 
@@ -32,10 +33,15 @@ def setup_workspace() -> Path:
     """Optional EDUCOSYS_WORKDIR env, then initialize guardrails workspace root."""
     wd = os.environ.get("EDUCOSYS_WORKDIR", "").strip()
     if wd:
-        path = Path(wd).expanduser().resolve()
+        path = Path(wd).expanduser()
         if not path.is_dir():
-            raise SystemExit(f"EDUCOSYS_WORKDIR is not a directory: {path}")
-        os.chdir(path)
+            logger.warning(
+                "EDUCOSYS_WORKDIR=%r is not a directory — using %s",
+                wd,
+                Path.cwd().resolve(),
+            )
+        else:
+            os.chdir(path.resolve())
     return init_workspace_root()
 
 
@@ -83,6 +89,7 @@ async def initialize(checkpointer):
 
 async def _run_async():
     logger.info("Starting RepoAgent")
+    require_openai_api_key()
     workspace = setup_workspace()
     console.print("\n[bold blue]RepoAgent[/bold blue] — RAG-powered code assistant")
     console.print(f"[dim]Workspace: {workspace}[/dim]")

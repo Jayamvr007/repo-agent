@@ -44,6 +44,9 @@ CHUNK_OVERLAP = 10
 
 # Tree-sitter node type names that correspond to a named, indexable block.
 # These are consistent across languages — tree-sitter uses the same names where possible.
+# Grammars that failed to load (e.g. broken tree_sitter_swift wheel on some macOS builds).
+_PARSER_UNAVAILABLE: set[str] = set()
+
 BLOCK_NODE_TYPES = {
   "function_definition", "function_declaration", "method_definition",
   "arrow_function", "class_definition", "class_declaration",
@@ -81,12 +84,36 @@ def parse_file(filepath: str) -> list[ParsedChunk]:
   return _parse_with_treesitter(source, filepath, language_name)
 
 
+def _get_treesitter_parser(language_name: str):
+  if language_name in _PARSER_UNAVAILABLE:
+    return None
+  try:
+    return get_parser(language_name)
+  except Exception as exc:
+    logger.warning(
+      "Tree-sitter grammar %r unavailable (%s). "
+      "Using line-based chunks instead (common for Swift on macOS).",
+      language_name,
+      exc,
+    )
+    _PARSER_UNAVAILABLE.add(language_name)
+    return None
+
+
 def _parse_with_treesitter(source: str, filepath: str, language_name: str) -> list[ParsedChunk]:
   """Parse source with the appropriate tree-sitter grammar and extract named blocks."""
-  logger.info(f"Parsing {language_name} file: {filepath}")
-  parser = get_parser(language_name)
-  tree = parser.parse(source.encode())
   lines = source.splitlines()
+  parser = _get_treesitter_parser(language_name)
+  if parser is None:
+    return _sliding_window(lines, filepath)
+
+  logger.info(f"Parsing {language_name} file: {filepath}")
+  try:
+    tree = parser.parse(source.encode())
+  except Exception as exc:
+    logger.warning("Tree-sitter parse failed for %r on %s: %s", language_name, filepath, exc)
+    _PARSER_UNAVAILABLE.add(language_name)
+    return _sliding_window(lines, filepath)
 
 
   chunks = []
@@ -165,7 +192,22 @@ def _sliding_window(lines: list[str], filepath: str) -> list[ParsedChunk]:
 
 def get_source_files(repo_path: str, skip_dirs: list[str] = None) -> list[str]:
   """Recursively find all indexable source files under repo_path, skipping build/env dirs."""
-  skip = set(skip_dirs or [".venv", "venv", "__pycache__", ".git", "node_modules", "dist", "build"])
+  skip = set(
+    skip_dirs
+    or [
+      ".venv",
+      "venv",
+      "__pycache__",
+      ".git",
+      "node_modules",
+      "dist",
+      "build",
+      "Pods",
+      "Carthage",
+      "DerivedData",
+      ".build",
+    ]
+  )
   files = [
       str(path) for path in Path(repo_path).rglob("*")
       if path.suffix.lower() in ALL_EXTENSIONS

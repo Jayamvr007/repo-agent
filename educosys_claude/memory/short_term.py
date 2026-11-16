@@ -10,10 +10,17 @@ logger = get_logger(__name__)
 
 
 def get_checkpointer_db_path() -> str:
- db_path = config["memory"]["db_path"]
- Path(db_path).parent.mkdir(parents=True, exist_ok=True)
- logger.info(f"Using SQLite checkpointer at {db_path}")
- return db_path
+    import os
+
+    if os.environ.get("REPO_AGENT_UI", "").lower() in ("1", "true", "yes"):
+        from educosys_claude.workspace.manager import app_state_dir
+
+        db_path = app_state_dir() / "checkpointer.db"
+    else:
+        db_path = Path(config["memory"]["db_path"])
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    logger.info(f"Using SQLite checkpointer at {db_path}")
+    return str(db_path)
 
 
 def get_checkpointer() -> AsyncSqliteSaver:

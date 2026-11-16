@@ -14,7 +14,11 @@ def retrieve(query: str, k: int = 5) -> list[dict]:
   """
   chroma_client = chromadb.PersistentClient(path=config["chromadb"]["persist_dir"])
   collection = chroma_client.get_or_create_collection(name=config["chromadb"]["collection_name"])
-
+  count = collection.count()
+  if count == 0:
+      logger.info("Chroma collection empty — nothing to retrieve")
+      return []
+  k = min(max(int(k), 1), count)
 
   logger.info(f"Retrieving top {k} chunks for query: {query}")
 
@@ -29,12 +33,11 @@ def retrieve(query: str, k: int = 5) -> list[dict]:
       n_results=k,
       include=["documents", "metadatas", "distances"]
   )
+  docs = (results.get("documents") or [[]])[0] or []
+  metas = (results.get("metadatas") or [[]])[0] or []
+  dists = (results.get("distances") or [[]])[0] or []
   chunks = []
-  for doc, meta, dist in zip(
-      results["documents"][0],
-      results["metadatas"][0],
-      results["distances"][0]
-  ):
+  for doc, meta, dist in zip(docs, metas, dists):
       chunks.append({
           "content": doc,
           "source": meta["source"],

@@ -1,0 +1,6 @@
+# Optional merge file: overrides repo-agent image when used with docker-compose.yml
+# Prefer docker-compose.aws.yml on EC2 (standalone, no build).
+
+services:
+  repo-agent:
+    image: ${REPO_AGENT_IMAGE:?set REPO_AGENT_IMAGE in .env}

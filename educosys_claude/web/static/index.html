@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RepoAgent</title>
+    <link rel="stylesheet" href="/static/app.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Project">
+        <div class="sidebar-brand">RepoAgent</div>
+        <div class="project-card" id="projectCard">
+          <span class="project-label">Project</span>
+          <span class="project-name" id="projectName">Not connected</span>
+          <button type="button" id="btnChangeProject" class="ghost small hidden">Change project</button>
+        </div>
+        <button type="button" id="btnNewSession" class="sidebar-btn">New chat</button>
+      </aside>
+
+      <div class="main-column">
+        <header class="topbar">
+          <span class="model-pill" id="modelPill">…</span>
+          <div class="header-actions">
+            <button type="button" id="btnTasks" class="ghost">Tasks</button>
+            <button type="button" id="btnReindex" class="ghost" title="Rebuild vector index">Reindex</button>
+          </div>
+        </header>
+
+        <main class="layout">
+          <section class="chat-area">
+            <div id="chatLog" class="chat-log">
+              <div class="welcome">
+                <p>Connect a project to start. Then use <strong>Ask</strong> for Q&amp;A or <strong>Plan</strong> to run a task DAG.</p>
+              </div>
+            </div>
+
+            <div class="composer" id="composer">
+              <div class="mode-bar" role="group" aria-label="Mode">
+                <button type="button" class="mode-btn active" data-mode="ask">Ask</button>
+                <button type="button" class="mode-btn" data-mode="plan">Plan</button>
+              </div>
+              <form id="composerForm" class="composer-row">
+                <textarea
+                  id="composerInput"
+                  rows="1"
+                  placeholder="Ask about this codebase…"
+                  autocomplete="off"
+                  disabled
+                ></textarea>
+                <button type="submit" class="send-btn" id="composerSend" aria-label="Send" disabled>↑</button>
+              </form>
+              <div class="plan-actions hidden" id="planActions">
+                <button type="button" id="btnRunPlan" class="primary" disabled>Approve & run plan</button>
+                <button type="button" id="btnResumePlan" class="ghost">Resume last project</button>
+              </div>
+            </div>
+          </section>
+
+          <aside id="tasksDrawer" class="drawer hidden" aria-label="Plan tasks">
+            <div class="drawer-head">
+              <h2>Plan tasks</h2>
+              <button type="button" id="btnCloseTasks" class="ghost" aria-label="Close">×</button>
+            </div>
+            <p class="drawer-hint">Tasks live in <code>.educosys/tasks.db</code>. Archive the project for a clean Tasks view.</p>
+            <div class="task-toolbar">
+              <button type="button" id="btnRefreshTasks" class="ghost">Refresh</button>
+              <button type="button" id="btnArchiveProject" class="ghost">Archive project</button>
+            </div>
+            <div id="taskTable" class="task-table"></div>
+          </aside>
+        </main>
+      </div>
+    </div>
+
+    <aside id="projectModal" class="modal" aria-labelledby="projectModalTitle">
+      <div class="modal-card project-modal">
+        <h2 id="projectModalTitle">Open a project</h2>
+        <p class="modal-lead">Like Claude Code: connect a repo, then chat or plan against that codebase.</p>
+
+        <form id="gitOpenForm" class="stack-form">
+          <label>
+            <span>GitHub repository</span>
+            <input
+              type="url"
+              id="gitRepoUrl"
+              placeholder="https://github.com/owner/repo"
+              autocomplete="off"
+            />
+          </label>
+          <label>
+            <span>Branch</span>
+            <input type="text" id="gitBranch" value="main" autocomplete="off" />
+          </label>
+          <button type="submit" class="primary" id="btnCloneGit">Clone & open</button>
+        </form>
+
+        <p class="or-divider" role="presentation">or</p>
+
+        <div id="localPickBlock" class="stack-form hidden">
+          <label>
+            <span>Local repository on this machine</span>
+            <select id="localRepoSelect" aria-label="Local git repositories">
+              <option value="">Loading…</option>
+            </select>
+          </label>
+          <button type="button" class="primary" id="btnOpenLocal">Open selected</button>
+          <p id="openProjectStatus" class="open-status hidden" aria-live="polite"></p>
+          <p class="modal-foot muted" id="localPickHint">
+            Shows git repos under your home folders or <code>REPO_AGENT_LOCAL_ROOTS</code>.
+          </p>
+        </div>
+
+        <p class="or-divider local-server-divider hidden" id="localServerDivider" role="presentation">or</p>
+
+        <button type="button" id="btnOpenServer" class="ghost wide hidden">
+          Use server workspace
+        </button>
+        <details class="github-setup muted" id="githubSetupBox">
+          <summary>Connect GitHub (token &amp; push)</summary>
+          <ol class="github-steps">
+            <li>Create a PAT at GitHub → Settings → Developer settings → Tokens (<code>repo</code> scope).</li>
+            <li>Add <code>GITHUB_TOKEN=...</code> to <code>.env</code> and restart <code>repo-agent-web</code>.</li>
+            <li>For Plan push: use SSH remote or HTTPS + credential helper on this machine.</li>
+          </ol>
+          <p id="githubTokenStatus" class="modal-foot"></p>
+        </details>
+        <p class="modal-foot muted" id="projectModalHint"></p>
+      </div>
+    </aside>
+
+    <aside id="approvalModal" class="modal hidden" aria-live="polite">
+      <div class="modal-card approval-modal">
+        <h2 id="approvalTitle">Tool approval</h2>
+        <p class="modal-tool" id="approvalTool"></p>
+        <pre id="approvalArgs"></pre>
+        <div class="modal-actions">
+          <button type="button" class="danger" data-approve="false">Deny</button>
+          <button type="button" class="primary" data-approve="true">Allow</button>
+        </div>
+      </div>
+    </aside>
+
+    <script src="/static/app.js" defer></script>
+  </body>
+</html>

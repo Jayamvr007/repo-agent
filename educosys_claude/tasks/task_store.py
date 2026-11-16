@@ -157,21 +157,28 @@ class SQLiteTaskStore:
         Returns the new project_id (UUID).
         """
         project_id = str(uuid.uuid4())
+        prefix = project_id.split("-", 1)[0]
+        id_map = {pt.id: f"{prefix}_{pt.id}" for pt in plan.tasks}
         with self._conn() as conn:
             conn.execute(
                 "INSERT INTO projects(id, name, goal, plan_json, status) VALUES (?,?,?,?,?)",
                 (project_id, plan.project_name, goal, plan.model_dump_json(), "approved")
             )
             for i, pt in enumerate(plan.tasks):
+                scoped_id = id_map[pt.id]
+                deps = [id_map[d] for d in pt.depends_on]
                 conn.execute(
                     """INSERT INTO tasks
                        (id, project_id, title, description, task_type,
                         depends_on, output_files, acceptance_criteria, execution_order)
                        VALUES (?,?,?,?,?,?,?,?,?)""",
                     (
-                        pt.id, project_id, pt.title, pt.description,
+                        scoped_id,
+                        project_id,
+                        pt.title,
+                        pt.description,
                         pt.task_type.value,
-                        json.dumps(pt.depends_on),
+                        json.dumps(deps),
                         json.dumps(pt.output_files),
                         json.dumps(pt.acceptance_criteria),
                         i,
@@ -187,6 +194,21 @@ class SQLiteTaskStore:
                 "SELECT id FROM projects WHERE status='approved' ORDER BY created_at DESC LIMIT 1"
             ).fetchone()
         return row["id"] if row else None
+
+    def archive_latest_project(self) -> bool:
+        """Hide the latest approved project from status (starts a fresh plan history)."""
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT id FROM projects WHERE status='approved' ORDER BY created_at DESC LIMIT 1"
+            ).fetchone()
+            if not row:
+                return False
+            conn.execute(
+                "UPDATE projects SET status = 'archived' WHERE id = ?",
+                (row["id"],),
+            )
+            logger.info("Archived project %s", row["id"])
+            return True
 
     # ------------------------------------------------------------------
     # Atomic state transitions

@@ -1,8 +1,8 @@
 # RepoAgent
 
-Terminal **Claude Code–style** assistant: RAG over your repo, `/ask` chat, `/plan` DAG execution with human approval, guardrails, and optional Redis semantic cache.
+Terminal **Claude Code–style** assistant with a **browser UI**: RAG over your repo, chat, plan DAG execution with approval, guardrails, and optional Redis semantic cache.
 
-Python package name remains `educosys_claude` (capstone origin); the CLI is **`repo-agent`**.
+Python package: `educosys_claude`. Entry points: **`repo-agent-web`** (UI) and **`repo-agent`** (CLI).
 
 ## Features
 
@@ -82,6 +82,37 @@ Edit [`educosys_claude/config.yaml`](educosys_claude/config.yaml):
 Project rules: add `AGENTS.md` or `CLAUDE.md` in the workspace root (or `.educosys/AGENTS.md`).
 
 Example skill: copy `educosys_claude/skills/examples/write_tests` → `.educosys/skills/` in your workspace.
+
+## Web UI (recommended)
+
+```bash
+cp .env.example .env
+poetry install
+export EDUCOSYS_WORKDIR="$(pwd)"   # or path to repo you analyze
+poetry run repo-agent-web
+```
+
+Open **http://127.0.0.1:8000** — Chat, Plan (approve & run), Tasks, and tool-approval prompts in the browser.
+
+Optional: set `REPO_AGENT_API_KEY` in `.env` and paste the same key when the UI asks.
+
+## Terminal CLI
+
+```bash
+poetry run repo-agent
+```
+
+## Docker (web UI on port 8000)
+
+```bash
+cp .env.example .env
+mkdir -p workspace
+docker compose up -d --build
+```
+
+Browse **http://localhost:8000**. For terminal mode: `REPO_AGENT_MODE=cli docker compose run --rm -it repo-agent`.
+
+**AWS (EC2 + ECR):** [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md)
 
 ## Tests
 

@@ -77,7 +77,7 @@ def _embed_file(collection: chromadb.Collection, filepath: str, mtime: float) ->
     embedder = get_embedder()
     try:
         chunks = parse_file(filepath)
-    except (SyntaxError, ValueError) as e:
+    except Exception as e:
         logger.error(f"Skipping {filepath}: {e}")
         return 0
 

@@ -1,0 +1,536 @@
+:root {
+  --bg: #0f1219;
+  --panel: #171c26;
+  --border: #2a3344;
+  --text: #e8edf5;
+  --muted: #8b96a8;
+  --accent: #d97757;
+  --accent-hover: #e89578;
+  --user-bg: #1e2a3d;
+  --bot-bg: #141922;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 1rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.sidebar-brand {
+  font-weight: 700;
+  padding: 0 0.25rem;
+}
+
+.project-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.65rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.project-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.project-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.sidebar-btn {
+  width: 100%;
+  text-align: left;
+}
+
+button.small {
+  font-size: 0.75rem;
+  padding: 0.3rem 0.55rem;
+  align-self: flex-start;
+}
+
+.main-column {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.65rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.model-pill {
+  font-size: 0.75rem;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+}
+
+.header-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 0.35rem;
+}
+
+.layout {
+  flex: 1;
+  display: flex;
+  max-width: 960px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0;
+  min-height: 0;
+}
+
+.chat-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 52px);
+  padding: 0 1rem 1rem;
+}
+
+.chat-log {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.5rem 0.5rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.welcome {
+  color: var(--muted);
+  text-align: center;
+  margin-top: 10vh;
+  font-size: 0.95rem;
+}
+
+.bubble {
+  max-width: 85%;
+  padding: 0.85rem 1rem;
+  border-radius: 16px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  font-size: 0.95rem;
+}
+
+.bubble.user {
+  align-self: flex-end;
+  background: var(--user-bg);
+  border: 1px solid var(--border);
+}
+
+.bubble.bot {
+  align-self: flex-start;
+  background: var(--bot-bg);
+  border: 1px solid var(--border);
+}
+
+.bubble .tag {
+  font-size: 0.7rem;
+  color: var(--accent-hover);
+  margin-bottom: 0.35rem;
+}
+
+.bubble.thinking .thinking-status {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-bottom: 0.35rem;
+}
+
+.bubble.thinking .thinking-body {
+  min-height: 1.25rem;
+}
+
+.bubble.thinking .thinking-body.has-text {
+  color: var(--text);
+  white-space: pre-wrap;
+}
+
+.typing-dots {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  height: 1rem;
+}
+
+.typing-dots span {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: typing-bounce 1.2s infinite ease-in-out;
+}
+
+.typing-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.typing-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes typing-bounce {
+  0%,
+  80%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+.composer.busy {
+  opacity: 0.85;
+}
+
+.composer {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  padding: 0.5rem 0.65rem 0.65rem;
+  margin-top: auto;
+}
+
+.mode-bar {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 0.45rem;
+}
+
+.mode-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.mode-btn.active {
+  color: var(--text);
+  border-color: var(--border);
+  background: var(--bg);
+}
+
+.composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.composer-row textarea {
+  flex: 1;
+  resize: none;
+  min-height: 2.75rem;
+  max-height: 160px;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: 1rem;
+  padding: 0.45rem 0.35rem;
+  outline: none;
+}
+
+.send-btn {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 10px;
+  border: none;
+  background: var(--accent);
+  color: #111;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.send-btn:hover {
+  background: var(--accent-hover);
+}
+
+.send-btn:disabled,
+.composer-row textarea:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.plan-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.plan-actions.hidden {
+  display: none;
+}
+
+button {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.45rem 0.85rem;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+button.ghost {
+  background: transparent;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #111;
+  font-weight: 600;
+}
+
+button.danger {
+  border-color: #f07178;
+  color: #f07178;
+}
+
+.drawer {
+  width: min(420px, 92vw);
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+  padding: 0.75rem 1rem;
+  overflow-y: auto;
+}
+
+.drawer.hidden {
+  display: none;
+}
+
+.drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.drawer-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.drawer-hint {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.task-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.task-table th,
+.task-table td {
+  border: 1px solid var(--border);
+  padding: 0.4rem;
+  text-align: left;
+}
+
+.status-completed {
+  color: #3ddc97;
+}
+.status-failed,
+.status-blocked {
+  color: #f07178;
+}
+.status-in_progress {
+  color: #e6c06d;
+}
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.modal.hidden {
+  display: none;
+}
+
+.modal-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  max-width: 520px;
+  width: 92%;
+  padding: 1.25rem;
+}
+
+.modal-card.project-modal {
+  max-width: 440px;
+}
+
+.modal-lead {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-top: 0;
+}
+
+.stack-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.stack-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.stack-form input,
+.stack-form select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 0.55rem 0.65rem;
+  font-size: 0.95rem;
+}
+
+.stack-form select {
+  cursor: pointer;
+}
+
+.or-divider {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin: 0.5rem 0;
+}
+
+button.wide {
+  width: 100%;
+}
+
+.modal-foot.muted {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-bottom: 0;
+}
+
+.github-setup {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.5rem 0.65rem;
+}
+
+.github-setup summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.github-steps {
+  margin: 0.5rem 0 0.35rem 1.1rem;
+  padding: 0;
+}
+
+.github-steps li {
+  margin-bottom: 0.35rem;
+}
+
+.open-status {
+  font-size: 0.85rem;
+  color: var(--accent-hover);
+  margin: 0.35rem 0 0;
+  min-height: 1.25rem;
+}
+
+.open-status.hidden {
+  display: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.modal-card pre {
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 0.75rem;
+  overflow: auto;
+  max-height: 220px;
+  font-size: 0.75rem;
+}
+
+.modal-card.approval-modal pre {
+  max-height: 45vh;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    display: none;
+  }
+
+  .drawer {
+    position: fixed;
+    inset: 52px 0 0 0;
+    width: 100%;
+    z-index: 20;
+  }
+}
