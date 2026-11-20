@@ -409,6 +409,24 @@ button.danger {
   max-width: 440px;
 }
 
+.modal-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.modal-head-row h2 {
+  margin: 0;
+  flex: 1;
+}
+
+button.ghost.small {
+  font-size: 0.75rem;
+  padding: 0.35rem 0.65rem;
+  white-space: nowrap;
+}
+
 .modal-lead {
   color: var(--muted);
   font-size: 0.9rem;

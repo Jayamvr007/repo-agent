@@ -67,7 +67,8 @@ guardrails:
   git:
     require_review_before_push: true
   mcp:
-    enabled: true
+    # Docker image has no Node/npx — MCP servers would fail at agent startup.
+    enabled: false
     block_tool_name_patterns:
       - "create_or_update_file"
       - "push_files"

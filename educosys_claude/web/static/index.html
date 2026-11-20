@@ -75,7 +75,12 @@
 
     <aside id="projectModal" class="modal" aria-labelledby="projectModalTitle">
       <div class="modal-card project-modal">
-        <h2 id="projectModalTitle">Open a project</h2>
+        <div class="modal-head-row">
+          <h2 id="projectModalTitle">Open a project</h2>
+          <button type="button" id="btnDismissProjectModal" class="ghost small hidden" aria-label="Close">
+            Keep current project
+          </button>
+        </div>
         <p class="modal-lead">Like Claude Code: connect a repo, then chat or plan against that codebase.</p>
 
         <form id="gitOpenForm" class="stack-form">
@@ -99,7 +104,7 @@
 
         <div id="localPickBlock" class="stack-form hidden">
           <label>
-            <span>Local repository on this machine</span>
+            <span id="localPickLabel">Local repository on this machine</span>
             <select id="localRepoSelect" aria-label="Local git repositories">
               <option value="">Loading…</option>
             </select>

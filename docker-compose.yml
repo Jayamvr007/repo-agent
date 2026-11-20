@@ -9,8 +9,8 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:6379:6379"
+    # No host port: avoids conflict with `brew services` Redis on 127.0.0.1:6379.
+    # repo-agent reaches this service at redis:6379 on the compose network.
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -30,6 +30,7 @@ services:
     environment:
       EDUCOSYS_CONFIG: /app/docker/config.yaml
       EDUCOSYS_WORKDIR: /workspace
+      REPO_AGENT_LOCAL_ROOTS: /workspace
       REPO_AGENT_MODE: web
       REPO_AGENT_UI: "true"
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}

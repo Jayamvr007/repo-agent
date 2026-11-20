@@ -8,7 +8,7 @@ from educosys_claude.tools.terminal_tools import run_command, run_in_directory
 from educosys_claude.mcp.educosys_mcp_client import get_educosys_mcp_tools
 from educosys_claude.skills.skill_tools import load_skill, build_skills_prompt
 from educosys_claude.memory.short_term import get_summarization_middleware
-from educosys_claude.guardrails.policy import filter_mcp_tools, get_workspace_root
+from educosys_claude.guardrails.policy import filter_mcp_tools, get_workspace_root, mcp_enabled
 from educosys_claude.guardrails.wrap_tools import wrap_tools_with_guardrails
 from educosys_claude.guardrails.project_rules import load_project_rules
 
@@ -50,7 +50,11 @@ To edit files in the open workspace, use write_file or append_file — not GitHu
 async def build_agent(checkpointer):
     """Create and return a LangChain agent with persistent memory."""
     llm = get_llm()
-    mcp_tools = filter_mcp_tools(await get_educosys_mcp_tools())
+    if mcp_enabled():
+        mcp_tools = filter_mcp_tools(await get_educosys_mcp_tools())
+    else:
+        mcp_tools = []
+        logger.info("MCP disabled in config — skipping MCP tool servers")
 
     skills_prompt = build_skills_prompt()
     rules_prompt = load_project_rules(get_workspace_root())

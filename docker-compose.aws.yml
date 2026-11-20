@@ -21,6 +21,7 @@ services:
     environment:
       EDUCOSYS_CONFIG: /app/docker/config.yaml
       EDUCOSYS_WORKDIR: /workspace
+      REPO_AGENT_LOCAL_ROOTS: /workspace
       REPO_AGENT_MODE: web
       REPO_AGENT_UI: "true"
       REPO_AGENT_API_KEY: ${REPO_AGENT_API_KEY:-}

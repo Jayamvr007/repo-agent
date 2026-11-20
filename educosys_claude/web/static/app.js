@@ -39,6 +39,8 @@ function setComposerEnabled(enabled) {
 function showProjectModal(show) {
   const modal = document.getElementById("projectModal");
   modal.classList.toggle("hidden", !show);
+  const dismiss = document.getElementById("btnDismissProjectModal");
+  if (dismiss) dismiss.classList.toggle("hidden", !show || !workspaceConnected);
   if (show) loadLocalRepos();
 }
 
@@ -93,9 +95,27 @@ async function bootApp() {
     const serverBtn = document.getElementById("btnOpenServer");
     const showServer = Boolean(h.server_workspace_available);
     serverBtn.classList.toggle("hidden", !showServer);
-    document.getElementById("projectModalHint").textContent = showServer
-      ? "Server workspace uses EDUCOSYS_WORKDIR (Docker mount)."
-      : "Clone a public GitHub repo, or pick a local git repo below.";
+    const pickHint = document.getElementById("localPickHint");
+    const pickLabel = document.getElementById("localPickLabel");
+    if (showServer) {
+      document.getElementById("projectModalHint").textContent =
+        "Fastest: click Use server workspace (your Docker-mounted folder).";
+      if (pickLabel) {
+        pickLabel.textContent = "Git repo inside Docker (/workspace)";
+      }
+      if (pickHint) {
+        pickHint.textContent =
+          "Not your Mac Downloads folder — only what is mounted into the container (capstone_project/workspace).";
+      }
+    } else {
+      document.getElementById("projectModalHint").textContent =
+        "Clone a public GitHub repo, or pick a local git repo below.";
+      if (pickLabel) pickLabel.textContent = "Local repository on this machine";
+      if (pickHint) {
+        pickHint.textContent =
+          "Shows git repos under your home folders or REPO_AGENT_LOCAL_ROOTS.";
+      }
+    }
     const ghStatus = document.getElementById("githubTokenStatus");
     if (ghStatus) {
       ghStatus.textContent = h.github_token_configured
@@ -425,9 +445,27 @@ async function refreshHealth() {
     const serverBtn = document.getElementById("btnOpenServer");
     const showServer = Boolean(h.server_workspace_available);
     serverBtn.classList.toggle("hidden", !showServer);
-    document.getElementById("projectModalHint").textContent = showServer
-      ? "Server workspace uses EDUCOSYS_WORKDIR (Docker mount)."
-      : "Clone a public GitHub repo, or pick a local git repo below.";
+    const pickHint = document.getElementById("localPickHint");
+    const pickLabel = document.getElementById("localPickLabel");
+    if (showServer) {
+      document.getElementById("projectModalHint").textContent =
+        "Fastest: click Use server workspace (your Docker-mounted folder).";
+      if (pickLabel) {
+        pickLabel.textContent = "Git repo inside Docker (/workspace)";
+      }
+      if (pickHint) {
+        pickHint.textContent =
+          "Not your Mac Downloads folder — only what is mounted into the container (capstone_project/workspace).";
+      }
+    } else {
+      document.getElementById("projectModalHint").textContent =
+        "Clone a public GitHub repo, or pick a local git repo below.";
+      if (pickLabel) pickLabel.textContent = "Local repository on this machine";
+      if (pickHint) {
+        pickHint.textContent =
+          "Shows git repos under your home folders or REPO_AGENT_LOCAL_ROOTS.";
+      }
+    }
     const ghStatus = document.getElementById("githubTokenStatus");
     if (ghStatus) {
       ghStatus.textContent = h.github_token_configured
@@ -551,6 +589,10 @@ document.getElementById("btnChangeProject").addEventListener("click", () => {
   if (confirm("Switch project? The server will re-index the new codebase.")) {
     showProjectModal(true);
   }
+});
+
+document.getElementById("btnDismissProjectModal")?.addEventListener("click", () => {
+  showProjectModal(false);
 });
 
 document.querySelectorAll(".mode-btn").forEach((btn) => {

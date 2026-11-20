@@ -4,6 +4,9 @@
 # Local agent state (index, tasks, sessions) — created in the project you analyze
 .educosys/
 
+# Docker / local mount — user repos (clone via UI or rsync); not part of repo-agent source
+workspace/
+
 # Legacy / alternate vector paths
 .chromadb/
 

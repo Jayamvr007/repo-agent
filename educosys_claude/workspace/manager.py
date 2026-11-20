@@ -184,8 +184,10 @@ def local_scan_roots() -> list[Path]:
         p = Path(wd).expanduser().resolve()
         if p.is_dir():
             roots.append(p)
-            if p.parent.is_dir():
-                roots.append(p.parent)
+            parent = p.parent
+            # e.g. EDUCOSYS_WORKDIR=/workspace → parent is /; scanning / breaks in Docker (PermissionError on /root/.git).
+            if parent.is_dir() and parent != p.anchor:
+                roots.append(parent)
 
     home = Path.home()
     for name in ("Projects", "projects", "code", "dev", "Downloads", "repos", "src"):
@@ -233,11 +235,17 @@ def list_local_repositories(*, max_entries: int = 80) -> list[dict[str, str]]:
     seen: set[str] = set()
 
     def add_repo(candidate: Path) -> None:
-        if not candidate.is_dir():
+        try:
+            if not candidate.is_dir():
+                return
+            if not (candidate / ".git").is_dir():
+                return
+        except OSError:
             return
-        if not (candidate / ".git").is_dir():
+        try:
+            resolved = candidate.resolve()
+        except OSError:
             return
-        resolved = candidate.resolve()
         key = str(resolved)
         if key in seen:
             return
