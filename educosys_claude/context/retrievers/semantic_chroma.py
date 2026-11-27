@@ -1,5 +1,6 @@
 import chromadb
 from educosys_claude.config import config
+from educosys_claude.paths import chroma_persist_dir
 from educosys_claude.llm.factory import get_embedder
 from educosys_claude.observability.logger import get_logger
 
@@ -12,7 +13,7 @@ def retrieve(query: str, k: int = 5) -> list[dict]:
   Embed the query and find the k most similar chunks in ChromaDB.
   Returns a list of results with content and metadata.
   """
-  chroma_client = chromadb.PersistentClient(path=config["chromadb"]["persist_dir"])
+  chroma_client = chromadb.PersistentClient(path=chroma_persist_dir())
   collection = chroma_client.get_or_create_collection(name=config["chromadb"]["collection_name"])
   count = collection.count()
   if count == 0:

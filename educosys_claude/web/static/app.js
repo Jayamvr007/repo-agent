@@ -10,14 +10,24 @@ let workspaceConnected = false;
 let chatInFlight = false;
 
 function apiKey() {
-  return localStorage.getItem("repo_agent_api_key") || "";
+  return (localStorage.getItem("repo_agent_api_key") || "").trim();
 }
 
-async function api(path, options = {}) {
+function askApiKey() {
+  const k = prompt("Enter API key (same value as REPO_AGENT_API_KEY on the server):");
+  if (!k || !k.trim()) return false;
+  localStorage.setItem("repo_agent_api_key", k.trim());
+  return true;
+}
+
+async function api(path, options = {}, retried = false) {
   const headers = { ...API_HEADERS, ...(options.headers || {}) };
   const key = apiKey();
   if (key) headers["X-API-Key"] = key;
   const res = await fetch(path, { ...options, headers });
+  if (res.status === 403 && !retried && askApiKey()) {
+    return api(path, options, true);
+  }
   if (!res.ok) {
     let detail = await res.text();
     try {
@@ -83,8 +93,7 @@ async function bootApp() {
   try {
     const h = await api("/api/health");
     if (h.api_key_required && !apiKey()) {
-      const k = prompt("Enter API key (REPO_AGENT_API_KEY):");
-      if (k) localStorage.setItem("repo_agent_api_key", k);
+      askApiKey();
     }
     document.getElementById("modelPill").textContent = h.llm_model || "model";
 
@@ -317,11 +326,19 @@ async function chatAskStream(message) {
 
     let full = "";
 
-    const res = await fetch("/api/chat/stream", {
+    let res = await fetch("/api/chat/stream", {
       method: "POST",
       headers,
       body: JSON.stringify({ message, session_id: sessionId }),
     });
+    if (res.status === 403 && askApiKey()) {
+      headers["X-API-Key"] = apiKey();
+      res = await fetch("/api/chat/stream", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ message, session_id: sessionId }),
+      });
+    }
     if (!res.ok) {
       let detail = await res.text();
       try {
@@ -426,8 +443,7 @@ async function refreshHealth() {
   try {
     const h = await api("/api/health");
     if (h.api_key_required && !apiKey()) {
-      const k = prompt("Enter API key (REPO_AGENT_API_KEY):");
-      if (k) localStorage.setItem("repo_agent_api_key", k);
+      askApiKey();
     }
     document.getElementById("modelPill").textContent = h.llm_model || "model";
 

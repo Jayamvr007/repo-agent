@@ -97,7 +97,8 @@ app = FastAPI(title="RepoAgent", version="0.2.0", lifespan=lifespan)
 @app.middleware("http")
 async def optional_api_key(request: Request, call_next):
     secret = os.environ.get("REPO_AGENT_API_KEY", "").strip()
-    if secret and request.url.path.startswith("/api"):
+    path = request.url.path
+    if secret and path.startswith("/api") and path != "/api/health":
         header = request.headers.get("X-API-Key", "")
         if header != secret:
             return JSONResponse(status_code=403, content={"detail": "Invalid API key"})

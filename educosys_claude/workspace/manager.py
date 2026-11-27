@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 from educosys_claude.guardrails.policy import init_workspace_root
+from educosys_claude.paths import ensure_workspace_data_dirs
 from educosys_claude.observability.logger import get_logger
 
 logger = get_logger(__name__)
@@ -74,6 +75,7 @@ def activate_workspace(path: Path) -> Path:
         raise ValueError(f"Not a directory: {resolved}")
     os.chdir(resolved)
     init_workspace_root(resolved)
+    ensure_workspace_data_dirs(resolved)
     return resolved
 
 

@@ -2,6 +2,7 @@ import os
 import chromadb
 
 from educosys_claude.config import config
+from educosys_claude.paths import chroma_persist_dir
 from educosys_claude.context.indexers.code_parser import parse_file, get_source_files
 from educosys_claude.llm.factory import get_embedder
 from educosys_claude.observability.logger import get_logger
@@ -28,7 +29,7 @@ logger = get_logger(__name__)
 
 def _get_collection() -> chromadb.Collection:
     """Open (or create) the ChromaDB collection defined in config."""
-    chroma_client = chromadb.PersistentClient(path=config["chromadb"]["persist_dir"])
+    chroma_client = chromadb.PersistentClient(path=chroma_persist_dir())
     return chroma_client.get_or_create_collection(name=config["chromadb"]["collection_name"])
 
 
